@@ -48,4 +48,3 @@ text_sensor:
     id: mhi_last_swing
     name: "MHI Last Swing Mode"
     icon: mdi:swap-vertical-bold
-``
