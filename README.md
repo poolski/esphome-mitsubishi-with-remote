@@ -33,6 +33,17 @@ This file contains the `remote_receiver` and the AEHA decoder lambda. It assumes
 - `remote_receiver_pin` is defined as a substitution for the receiver GPIO.
 - `ac_climate_id` is the `id:` of your existing `heatpumpir` climate.
 
+Alternatively, you can include the file directly from this repository on GitHub:
+
+```yaml
+packages:
+  remote_package_files:
+    url: https://github.com/poolski/esphome-mitsubishi-with-remote
+    files: 
+      # - mhi_aeha_debug.yaml # uncomment for debugging
+      - mhi_aeha_decoder.yaml
+```
+
 ### 2. Example ESPHome node using ESP32-C3
 
 ```yaml
@@ -52,8 +63,11 @@ substitutions:
   ac_climate_id: office_aircon_hp    # must match the climate id below
 
 packages:
-  # your existing packages
-  mhi_aeha_decoder: !include includes/mhi_aeha_decoder.yaml
+  remote_package_files:
+    url: https://github.com/poolski/esphome-mitsubishi-with-remote
+    files: 
+      # - mhi_aeha_debug.yaml # uncomment for debugging
+      - mhi_aeha_decoder.yaml
 
 climate:
   - platform: heatpumpir

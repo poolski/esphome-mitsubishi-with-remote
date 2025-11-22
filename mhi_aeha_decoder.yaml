@@ -130,3 +130,68 @@ remote_receiver:
           call.set_fan_mode(fan_mode);
           call.set_swing_mode(swing_mode);
           call.perform();
+
+          // --- Debug text sensors (optional) ---
+          // These require the following text_sensors to be defined in your node:
+          //   - text_sensor:
+          //       - platform: template
+          //         id: mhi_last_aeha
+          //       - platform: template
+          //         id: mhi_last_remote_time
+          //       - platform: template
+          //         id: mhi_last_mode
+          //       - platform: template
+          //         id: mhi_last_temperature
+          //       - platform: template
+          //         id: mhi_last_fan
+          //       - platform: template
+          //         id: mhi_last_swing
+          //
+          // And a time component:
+          //   time:
+          //     - platform: sntp
+          //       id: esptime
+
+          #ifdef USE_TEXT_SENSOR
+          // Raw AEHA frame as hex string
+          if (id(mhi_last_aeha)) {
+            std::string frame;
+            frame.reserve(data.size() * 3);
+            for (size_t i = 0; i < data.size(); i++) {
+              char buf[4];
+              snprintf(buf, sizeof(buf), "%02X", data[i]);
+              frame += buf;
+              if (i + 1 < data.size()) frame += ' ';
+            }
+            id(mhi_last_aeha).publish_state(frame);
+          }
+
+          // Last remote time
+          if (id(mhi_last_remote_time)) {
+            auto now = id(esptime).now();
+            char tbuf[32];
+            if (now.is_valid()) {
+              now.strftime(tbuf, sizeof(tbuf), "%Y-%m-%d %H:%M:%S");
+              id(mhi_last_remote_time).publish_state(tbuf);
+            } else {
+              id(mhi_last_remote_time).publish_state("invalid time");
+            }
+          }
+
+          // Last decoded mode/temp/fan/swing as simple numeric strings
+          if (id(mhi_last_mode)) {
+            id(mhi_last_mode).publish_state(std::to_string(static_cast<int>(mode)));
+          }
+
+          if (id(mhi_last_temperature) && temp > 0) {
+            id(mhi_last_temperature).publish_state(std::to_string(static_cast<int>(temp)));
+          }
+
+          if (id(mhi_last_fan)) {
+            id(mhi_last_fan).publish_state(std::to_string(static_cast<int>(fan_mode)));
+          }
+
+          if (id(mhi_last_swing)) {
+            id(mhi_last_swing).publish_state(std::to_string(static_cast<int>(swing_mode)));
+          }
+          #endif

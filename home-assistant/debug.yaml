@@ -1,0 +1,27 @@
+# A quick and dirty debugging dashboard for Home Assistant to see the decoded AC state and raw AEHA frames.
+# The dashboard assumes you have included the optional debug sensors from mhi_aeha_debug.yaml.
+---
+title: AC Debug
+views:
+  - title: Debug
+    cards:
+      - type: entities
+        title: Decoded State
+        entities:
+          - climate.controls
+          - entity: sensor.mhi_last_mode
+          - entity: sensor.mhi_last_temperature
+          - entity: sensor.mhi_last_fan
+          - entity: sensor.mhi_last_swing
+
+      - type: entities
+        title: Raw AEHA Frames
+        entities:
+          - text_sensor.mhi_raw_frame
+
+      - type: markdown
+        content: |
+          ### Last AEHA Payload
+          ```
+          {{ states('text_sensor.mhi_raw_frame') }}
+          ```

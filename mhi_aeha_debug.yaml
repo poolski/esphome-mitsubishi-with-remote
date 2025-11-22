@@ -1,0 +1,51 @@
+# Optional Debug Package for MHI AEHA Decoder
+# -------------------------------------------
+# Include this file under `packages:` to enable debugging outputs for the
+# Mitsubishi Heavy AEHA remote decoder.
+#
+# Usage:
+#   packages:
+#     mhi_aeha_debug: !include includes/mhi_aeha_debug.yaml
+#
+# Requirements:
+#   - Your main configuration must define:
+#       time:
+#         - platform: sntp
+#           id: esptime
+#   - The decoder lambda in mhi_aeha_decoder.yaml will automatically detect
+#     these sensors and publish debug info.
+#
+# This file only defines the sensors; the decoder lambda already contains the
+# logic to publish into them if they exist.
+
+text_sensor:
+  - platform: template
+    id: mhi_last_aeha
+    name: "MHI Last AEHA Frame"
+    icon: mdi:code-array
+
+  - platform: template
+    id: mhi_last_remote_time
+    name: "MHI Last Remote Timestamp"
+    icon: mdi:clock
+
+  - platform: template
+    id: mhi_last_mode
+    name: "MHI Last Mode"
+    icon: mdi:thermostat
+
+  - platform: template
+    id: mhi_last_temperature
+    name: "MHI Last Temperature"
+    icon: mdi:temperature-celsius
+
+  - platform: template
+    id: mhi_last_fan
+    name: "MHI Last Fan Mode"
+    icon: mdi:fan
+
+  - platform: template
+    id: mhi_last_swing
+    name: "MHI Last Swing Mode"
+    icon: mdi:swap-vertical-bold
+``
