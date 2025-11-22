@@ -1,0 +1,56 @@
+blueprint:
+  name: MHI Remote Sync (ESPHome AEHA)
+  description: >
+    (Optional) Reacts to events from the ESPHome AEHA decoder if you choose
+    to emit them. Currently the decoder does not emit events by default.
+  domain: automation
+  input:
+    event_name:
+      name: ESPHome Event Name
+      description: Name of the event emitted by the ESPHome node
+      default: mhi_aeha_remote
+    climate_target:
+      name: Climate Entity
+      description: The heatpumpir-backed climate entity to update
+      selector:
+        entity:
+          domain: climate
+
+mode: single
+
+trigger:
+  - platform: event
+    event_type: !input event_name
+
+action:
+  - variables:
+      data: "{{ trigger.event.data }}"
+  - service: climate.set_hvac_mode
+    target:
+      entity_id: !input climate_target
+    data:
+      hvac_mode: "{{ data.mode }}"
+  - choose:
+      - conditions: "{{ data.temperature is defined }}"
+        sequence:
+          - service: climate.set_temperature
+            target:
+              entity_id: !input climate_target
+            data:
+              temperature: "{{ data.temperature }}"
+  - choose:
+      - conditions: "{{ data.fan_mode is defined }}"
+        sequence:
+          - service: climate.set_fan_mode
+            target:
+              entity_id: !input climate_target
+            data:
+              fan_mode: "{{ data.fan_mode }}"
+  - choose:
+      - conditions: "{{ data.swing_mode is defined }}"
+        sequence:
+          - service: climate.set_swing_mode
+            target:
+              entity_id: !input climate_target
+            data:
+              swing_mode: "{{ data.swing_mode }}"

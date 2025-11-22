@@ -1,0 +1,132 @@
+# AEHA decoder for Mitsubishi Heavy remote, updates an existing heatpumpir climate.
+# This one in particular is made for the RKX502A007P remote.
+# It *should* work with other remotes, but no guarantees on that front.
+# The purpose of this is to allow Home Assistant to be updated with the state
+# signalled by the remote, so that the UI reflects the actual state of the AC.
+#
+# Because the remote sends data frames which contain the desired 
+# state (mode, fan speed, temperature, etc), we can decode those frames,
+# extract the desired state, and push that into the existing heatpumpir entity.
+#
+# It's worth noting that this does NOT update the state of the remote. The remote
+# is completely standalone, so if they fall out of sync, the next command from the
+# remote will set the heatpumpIR climate state to whatever the remote is set to.
+#
+# Usage:
+# 0) Place this file somewhere in your ESPHome config directory e.g. includes/mhi_aeha_decoder.yaml
+# 1) Define two substitutions in your esphome config:
+#    substitutions:
+#      remote_receiver_pin: GPIOxx   # Pin connected to IR receiver
+#      ac_climate_id: my_ac          # ID of the existing heatpumpir climate object in ESPHome
+# 2) Include this YAML file in your esphome config using !include
+#    packages:
+#      # Other packages...
+#      mhi_aeha_decoder: !include includes/mhi_aeha_decoder.yaml
+# 3) Define your HeatpumpIR or other climate entity with the ID you specified in ac_climate_id
+
+remote_receiver:
+  pin: 
+    number: ${remote_receiver_pin}
+    inverted: True
+  dump: aeha
+  on_aeha:
+    then:
+      - lambda: |-
+          using namespace esphome;
+          using namespace esphome::climate;
+
+          if (x.address != 0x4A75) {
+            return;  // Not our remote
+          }
+
+          const auto &data = x.data;
+          if (data.size() < 9) {
+            ESP_LOGD("mhi_aeha", "AEHA frame too short (%u bytes)", data.size());
+            return;
+          }
+
+          uint8_t b5 = data[5];
+          uint8_t b6 = data[6];
+          uint8_t b7 = data[7];
+
+          // --- Power + mode + temp from b7 ---
+          uint8_t hi = b7 >> 4;
+          uint8_t lo = b7 & 0x0F;
+
+          bool power_on   = ((hi & 0x1) == 0);    // even -> ON, odd -> OFF
+          uint8_t mode_code = hi & 0xE;           // strip power bit
+
+          ClimateMode mode;
+          switch (mode_code) {
+            case 0x6: mode = CLIMATE_MODE_COOL;      break;
+            case 0xC: mode = CLIMATE_MODE_HEAT;      break;
+            case 0xA: mode = CLIMATE_MODE_DRY;       break;
+            case 0x2: mode = CLIMATE_MODE_FAN_ONLY;  break;
+            // Remote "AUTO temp" → HA heat_cool
+            case 0xE: mode = CLIMATE_MODE_HEAT_COOL; break;
+            default:
+              mode = CLIMATE_MODE_COOL;
+              break;
+          }
+          if (!power_on) {
+            mode = CLIMATE_MODE_OFF;
+          }
+
+          int16_t temp = -1;
+          switch (lo) {
+            case 0x7: temp = 18; break;
+            case 0xB: temp = 19; break;
+            case 0x3: temp = 20; break;
+            case 0xD: temp = 21; break;
+            case 0x5: temp = 22; break;
+            case 0x9: temp = 23; break;
+            case 0x1: temp = 24; break;
+            case 0xE: temp = 25; break;
+            case 0x6: temp = 26; break;
+            case 0xA: temp = 27; break;
+            case 0x2: temp = 28; break;
+            default:
+              // Unknown mapping; leave temp unchanged
+              break;
+          }
+
+          // --- Fan + swing from b5,b6 ---
+          ClimateSwingMode swing_mode;
+          ClimateFanMode   fan_mode;
+
+          if (b5 == 0xF7 && b6 == 0x08) {
+            // Swing ON, fan AUTO
+            swing_mode = CLIMATE_SWING_BOTH;
+            fan_mode   = CLIMATE_FAN_AUTO;
+          } else {
+            swing_mode = CLIMATE_SWING_OFF;
+
+            if (b5 == 0xFF && b6 == 0x00) {
+              fan_mode = CLIMATE_FAN_AUTO;
+            } else if (b5 == 0xFD && b6 == 0x02) {
+              fan_mode = CLIMATE_FAN_LOW;
+            } else if (b5 == 0xF9 && b6 == 0x06) {
+              fan_mode = CLIMATE_FAN_MEDIUM;
+            } else if (b5 == 0xFE && b6 == 0x01) {
+              fan_mode = CLIMATE_FAN_HIGH;
+            } else {
+              fan_mode = CLIMATE_FAN_AUTO;
+            }
+          }
+
+          ESP_LOGI("mhi_aeha",
+                   "Remote -> heatpumpir: power=%s mode=%d temp=%d fan=%d swing=%d "
+                   "(b5=0x%02X b6=0x%02X b7=0x%02X)",
+                   power_on ? "on" : "off",
+                   (int) mode, (int) temp, (int) fan_mode, (int) swing_mode,
+                   b5, b6, b7);
+
+          // --- Push into the existing heatpumpir climate by id ---
+          auto call = id(${ac_climate_id}).make_call();
+          call.set_mode(mode);
+          if (temp > 0) {
+            call.set_target_temperature(temp);
+          }
+          call.set_fan_mode(fan_mode);
+          call.set_swing_mode(swing_mode);
+          call.perform();
